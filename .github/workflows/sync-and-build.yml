@@ -1,0 +1,94 @@
+name: 同步上游并编译安卓64位
+
+on:
+    workflow_dispatch:
+        inputs:
+            force:
+                description: "无上游更新时也强制重新编译"
+                required: false
+                default: false
+                type: boolean
+    schedule:
+        # 每周一 00:00（北京时间）= 周日 16:00 UTC
+        - cron: "0 16 * * 0"
+
+permissions:
+    contents: write
+    actions: write
+
+jobs:
+    sync-and-build:
+        runs-on: ubuntu-latest
+        steps:
+            - name: 迁出 main
+              uses: actions/checkout@v7
+              with:
+                  ref: main
+                  fetch-depth: 0
+
+            - name: 配置 git 身份
+              run: |
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+            - name: 拉取上游代码
+              run: |
+                  git remote add upstream https://github.com/bggRGjQaUbCoE/PiliPlus.git || \
+                    git remote set-url upstream https://github.com/bggRGjQaUbCoE/PiliPlus.git
+                  git fetch upstream main --no-tags
+
+            - name: 检查上游是否有新提交
+              id: check
+              run: |
+                  COUNT=$(git rev-list --count HEAD..upstream/main)
+                  echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+                  echo "待合并的上游提交数: $COUNT"
+
+            - name: 合并上游到 main
+              if: steps.check.outputs.count != '0' || github.event.inputs.force == 'true'
+              run: |
+                  git merge upstream/main --no-edit -m "同步上游代码"
+                  git push origin main
+
+            - name: 应用空降补丁生成 dist
+              if: steps.check.outputs.count != '0' || github.event.inputs.force == 'true'
+              run: |
+                  git checkout -B dist main
+                  git apply --3way patches/sponsorblock-autoserver.patch
+                  git add -A
+                  if ! git diff --cached --quiet; then
+                    git commit -m "应用空降助手服务器自动选优补丁"
+                  fi
+                  git push --force origin dist
+
+            - name: 触发安卓64位编译
+              id: build
+              if: steps.check.outputs.count != '0' || github.event.inputs.force == 'true'
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  SHORT=$(git rev-parse --short dist)
+                  TAG="auto-server-$(date +%Y%m%d)-$SHORT"
+                  gh workflow run build.yml --ref dist \
+                    -f build_android=true \
+                    -f build_ios=false \
+                    -f build_mac=false \
+                    -f build_win_x64=false \
+                    -f build_linux_x64=false \
+                    -f tag="$TAG"
+                  echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+                  echo "已触发编译，tag: $TAG"
+
+            - name: 写入运行摘要
+              if: always()
+              run: |
+                  {
+                    echo "### 同步编译结果"
+                    echo ""
+                    echo "- 上游新提交数: ${{ steps.check.outputs.count }}"
+                    echo "- 强制编译: ${{ github.event.inputs.force }}"
+                    echo "- 本次 Release tag: ${{ steps.build.outputs.tag }}"
+                    if [ "${{ steps.check.outputs.count }}" = "0" ] && [ "${{ github.event.inputs.force }}" != "true" ]; then
+                      echo "- 结论: 无上游更新，已跳过编译"
+                    fi
+                  } >> "$GITHUB_STEP_SUMMARY"

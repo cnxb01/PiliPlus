@@ -8,7 +8,6 @@ import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/common/widgets/scale_app.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/http/init.dart';
-import 'package:PiliPlus/http/sponsor_block_server.dart';
 import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/router/app_pages.dart';
@@ -136,8 +135,6 @@ void main() async {
 
   Request();
   Request.setCookie();
-  // 空降助手：启动即探测服务器列表并自动切换至最优节点，之后定时刷新
-  SponsorBlockServer.start();
   RequestUtils.syncHistoryStatus();
 
   SmartDialog.config.toast = SmartConfigToast(displayType: .onlyRefresh);
