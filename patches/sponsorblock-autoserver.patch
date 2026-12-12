@@ -182,3 +182,56 @@ index 988da8d..4f875a0 100644
    RequestUtils.syncHistoryStatus();
  
    SmartDialog.config.toast = SmartConfigToast(displayType: .onlyRefresh);
+diff --git a/lib/pages/sponsor_block/view.dart b/lib/pages/sponsor_block/view.dart
+index 9bf9b48..6034d11 100644
+--- a/lib/pages/sponsor_block/view.dart
++++ b/lib/pages/sponsor_block/view.dart
+@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+ import 'package:PiliPlus/http/constants.dart';
+ import 'package:PiliPlus/http/loading_state.dart';
+ import 'package:PiliPlus/http/sponsor_block.dart';
++import 'package:PiliPlus/http/sponsor_block_server.dart';
+ import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
+ import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
+ import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
+@@ -304,6 +305,29 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
+     },
+   );
+ 
++  Widget _autoServerItem(TextStyle titleStyle, TextStyle subTitleStyle) =>
++      ListTile(
++        dense: true,
++        title: Text('自动选择服务器', style: titleStyle),
++        subtitle: Text(
++          '启动及每6小时探测各节点，自动切换至延迟最低的可用服务器',
++          style: subTitleStyle,
++        ),
++        trailing: const Icon(Icons.refresh, size: 18),
++        onTap: () async {
++          final String? server = await SponsorBlockServer.selectBestServer();
++          if (!mounted) return;
++          SmartDialog.showToast(
++            server == null ? '自动选择失败，已保留原服务器' : '已切换至 $server',
++          );
++          setState(() {
++            _blockServer = server ?? _blockServer;
++          });
++          _checkServerStatus();
++          _getUserInfo();
++        },
++      );
++
+   Widget _blockServerItem(
+     ThemeData theme,
+     TextStyle titleStyle,
+@@ -487,6 +511,10 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
+           dividerL,
+           SliverToBoxAdapter(child: _serverStatusItem(theme, titleStyle)),
+           dividerL,
++          SliverToBoxAdapter(
++            child: _autoServerItem(titleStyle, subTitleStyle),
++          ),
++          dividerL,
+           SliverToBoxAdapter(
+             child: _blockLimitItem(theme, titleStyle, subTitleStyle),
+           ),
