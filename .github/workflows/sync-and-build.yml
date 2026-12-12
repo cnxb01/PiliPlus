@@ -1,6 +1,10 @@
 name: 同步上游并编译安卓64位
 
 on:
+    # 点击 GitHub 页面上的 Sync fork 合并上游后会自动触发
+    push:
+        branches:
+            - main
     workflow_dispatch:
         inputs:
             force:
@@ -18,6 +22,8 @@ permissions:
 
 jobs:
     sync-and-build:
+        # 忽略本工作流自己推送 main 造成的循环，保留手动与定时触发
+        if: github.event_name != 'push' || github.actor != 'github-actions[bot]'
         runs-on: ubuntu-latest
         steps:
             - name: 迁出 main
