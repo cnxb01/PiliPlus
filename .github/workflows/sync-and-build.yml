@@ -69,7 +69,7 @@ jobs:
               run: |
                   SHORT=$(git rev-parse --short dist)
                   TAG="auto-server-$(date +%Y%m%d)-$SHORT"
-                  gh workflow run build.yml --ref dist \
+                  gh workflow run build.yml --repo "$GITHUB_REPOSITORY" --ref dist \
                     -f build_android=true \
                     -f build_ios=false \
                     -f build_mac=false \
