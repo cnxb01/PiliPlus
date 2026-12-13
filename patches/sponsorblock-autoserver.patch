@@ -1,9 +1,9 @@
 diff --git a/lib/http/sponsor_block_server.dart b/lib/http/sponsor_block_server.dart
 new file mode 100644
-index 0000000..16ad55f
+index 0000000..69ff969
 --- /dev/null
 +++ b/lib/http/sponsor_block_server.dart
-@@ -0,0 +1,157 @@
+@@ -0,0 +1,203 @@
 +import 'dart:async';
 +import 'dart:convert';
 +
@@ -16,20 +16,49 @@ index 0000000..16ad55f
 +
 +/// 空降助手服务器自动选择。
 +///
-+/// 应用启动时以及每隔 [refreshInterval]，从 [serverListUrl] 拉取官方服务器列表，
++/// 应用启动时以及每隔 [refreshInterval]，依次从 [serverListUrls] 的镜像中拉取服务器列表，
 +/// 并发探测各节点的 `/api/status/uptime` 可用性与往返延迟，
 +/// 选取延迟最低的可用节点写入 [SettingBoxKey.blockServer]。
-+/// 探测失败或全部节点不可用时保持原设置不变。
++/// 镜像全部失败时使用内置的 [fallbackServerUrls]；探测失败或全部节点不可用时保持原设置不变。
 +abstract final class SponsorBlockServer {
-+  /// 官方服务器列表地址
-+  static const String serverListUrl =
-+      'https://raw.githubusercontent.com/BilibiliSponsorBlock/server_list/main/data/servers.json';
++  /// 服务器列表镜像地址，按顺序尝试，取第一个成功返回的。
++  /// 前几个为国内可直连的加速镜像，最后一个为官方原始地址（有代理时可用）。
++  static const List<String> serverListUrls = <String>[
++    'https://cdn.jsdmirror.com/gh/BilibiliSponsorBlock/server_list@main/data/servers.json',
++    'https://gh-proxy.com/https://raw.githubusercontent.com/BilibiliSponsorBlock/server_list/main/data/servers.json',
++    'https://fastly.jsdelivr.net/gh/BilibiliSponsorBlock/server_list@main/data/servers.json',
++    'https://cdn.jsdelivr.net/gh/BilibiliSponsorBlock/server_list@main/data/servers.json',
++    'https://raw.githubusercontent.com/BilibiliSponsorBlock/server_list/main/data/servers.json',
++  ];
++
++  /// 内置服务器节点，所有镜像均拉取失败时作为兜底直接使用。
++  static const List<String> fallbackServerUrls = <String>[
++    'https://bsb.prts.cc',
++    'https://bsb.mugendaimewtype.com',
++    'https://120-25-171-215.sslip.io',
++    'https://bsb.nkbe.top',
++    'https://bsb.958008.xyz',
++    'https://bsb.nekoha149.dpdns.org',
++    'https://bsbvc.nekoha149.dpdns.org',
++    'https://bsb.yqu.moe',
++    'https://bsb.9612306.xyz',
++    'https://eo.bsb.9612306.xyz',
++    'https://bsb.moemc.eu.org',
++    'https://bili.vps-hz2-ali.wzjer.com',
++    'https://bsb.0doo.dev',
++    'https://bsb.konfan.cn',
++    'https://bsb.wuyuan.dev',
++    'https://bsb.zengjt.com',
++  ];
 +
 +  /// 自动刷新间隔
 +  static const Duration refreshInterval = Duration(hours: 6);
 +
 +  /// 单次探测超时
 +  static const Duration _probeTimeout = Duration(seconds: 8);
++
++  /// 拉取列表超时，比探测短，避免镜像不可用时等待过久
++  static const Duration _listTimeout = Duration(seconds: 5);
 +
 +  /// 独立 Dio，避免把 B站 cookie 带到第三方服务器
 +  static final Dio _dio = Dio(
@@ -103,26 +132,43 @@ index 0000000..16ad55f
 +    }
 +  }
 +
-+  /// 拉取并清洗服务器地址列表。
++  /// 依次尝试各镜像拉取并清洗服务器地址列表，全部失败时用内置列表兜底。
 +  static Future<List<String>> _fetchServerUrls() async {
-+    final Response<String> res = await _dio.get<String>(serverListUrl);
-+    if (res.statusCode != 200 || res.data == null) return <String>[];
-+
-+    final Object? decoded = jsonDecode(res.data!);
-+    if (decoded is Map && decoded['servers'] is List) {
-+      final List servers = decoded['servers'] as List;
-+      return servers
-+          .whereType<Map>()
-+          .map((Map item) => item['url'])
-+          .whereType<String>()
-+          .map(_normalizeUrl)
-+          .where(
-+            (String url) =>
-+                url.startsWith('https://') || url.startsWith('http://'),
-+          )
-+          .toList();
++    for (final String url in serverListUrls) {
++      try {
++        final Response<String> res = await _dio.get<String>(
++          url,
++          options: Options(
++            connectTimeout: _listTimeout,
++            receiveTimeout: _listTimeout,
++          ),
++        );
++        if (res.statusCode != 200 || res.data == null) continue;
++        final Object? decoded = jsonDecode(res.data!);
++        if (decoded is Map && decoded['servers'] is List) {
++          final List servers = decoded['servers'] as List;
++          final List<String> result = servers
++              .whereType<Map>()
++              .map((Map item) => item['url'])
++              .whereType<String>()
++              .map(_normalizeUrl)
++              .where(
++                (String item) =>
++                    item.startsWith('https://') || item.startsWith('http://'),
++              )
++              .toList();
++          if (result.isNotEmpty) return result;
++        }
++      } catch (e) {
++        if (kDebugMode) {
++          debugPrint('SponsorBlock server list mirror failed: $url -> $e');
++        }
++      }
 +    }
-+    return <String>[];
++    if (kDebugMode) {
++      debugPrint('SponsorBlock all mirrors failed, using built-in server list');
++    }
++    return fallbackServerUrls;
 +  }
 +
 +  /// 去掉末尾多余的 `/`，避免拼接出 `//api`。
