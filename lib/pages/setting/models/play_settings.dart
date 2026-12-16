@@ -220,6 +220,13 @@ List<SettingsModel> get playSettings => [
     setKey: SettingBoxKey.reverseFromFirst,
     defaultVal: true,
   ),
+  const SwitchModel(
+    title: '合集自动连播反向',
+    subtitle: '开启后，合集视频播完自动跳到上一个；关闭则跳到下一个',
+    leading: Icon(Icons.skip_previous),
+    setKey: SettingBoxKey.seasonAutoplayReverse,
+    defaultVal: false,
+  ),
   if (kDebugMode || PlatformUtils.isMobile)
     NormalModel(
       title: '播放器音量',

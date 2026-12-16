@@ -674,7 +674,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
 
   /// 列表循环或者顺序播放时，自动播放下一个
   @override
-  bool nextPlay({bool skipPart = false}) {
+  bool nextPlay({bool skipPart = false, bool auto = false}) {
     try {
       final List<BaseEpisodeItem> episodes = <BaseEpisodeItem>[];
       bool isPart = false;
@@ -696,6 +696,14 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
       final PlayRepeat playRepeat =
           videoDetailCtr.plPlayerController.playRepeat;
 
+      // 自动切换且开启反向开关时，合集视频播完跳到当前列表中的上一个
+      // 顺序播放、列表循环、自动连播三种模式均生效
+      final bool reverseAuto = auto &&
+          Pref.seasonAutoplayReverse &&
+          videoDetail.ugcSeason != null &&
+          !videoDetailCtr.isPlayAll;
+      final int step = reverseAuto ? -1 : 1;
+
       if (episodes.isEmpty) {
         if (playRepeat == PlayRepeat.listCycle) {
           videoDetailCtr.plPlayerController.play(repeat: true);
@@ -711,23 +719,27 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
       final targetCid = skipPart ? seasonCid : this.cid.rawValue;
       final currIndex = episodes.indexWhere((e) => e.cid == targetCid);
 
-      int nextIndex = currIndex + 1;
+      int nextIndex =
+          currIndex < 0 ? (step > 0 ? 0 : episodes.length - 1) : currIndex + step;
 
       if (!isPart &&
           videoDetailCtr.isPlayAll &&
-          currIndex == episodes.length - 2) {
+          ((step > 0 && currIndex == episodes.length - 2) ||
+              (step < 0 && currIndex == 1))) {
         videoDetailCtr.getMediaList();
       }
 
       // 列表循环
-      if (nextIndex >= episodes.length) {
+      final bool outOfRange =
+          step > 0 ? nextIndex >= episodes.length : nextIndex < 0;
+      if (outOfRange) {
         if (isPart &&
             (videoDetailCtr.isPlayAll || videoDetail.ugcSeason != null)) {
-          return nextPlay(skipPart: true);
+          return nextPlay(skipPart: true, auto: auto);
         }
 
         if (playRepeat == PlayRepeat.listCycle) {
-          nextIndex = 0;
+          nextIndex = step > 0 ? 0 : episodes.length - 1;
         } else if (playRepeat == PlayRepeat.autoPlayRelated &&
             videoDetailCtr.plPlayerController.showRelatedVideo) {
           return playRelated();
@@ -738,8 +750,10 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
 
       int? cid = episodes[nextIndex].cid;
       while (cid == null) {
-        nextIndex++;
-        if (nextIndex >= episodes.length) {
+        nextIndex += step;
+        final bool noMore =
+            step > 0 ? nextIndex >= episodes.length : nextIndex < 0;
+        if (noMore) {
           return false;
         }
         cid = episodes[nextIndex].cid;

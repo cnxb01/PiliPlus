@@ -389,7 +389,7 @@ class PgcIntroController extends CommonIntroController {
 
   /// 列表循环或者顺序播放时，自动播放下一个；自动连播时，播放相关视频
   @override
-  bool nextPlay() {
+  bool nextPlay({bool auto = false}) {
     try {
       final episodes = this.episodes;
 
