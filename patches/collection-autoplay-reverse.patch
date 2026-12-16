@@ -56,7 +56,7 @@ index 78947d0..698abfd 100644
        final episodes = this.episodes;
  
 diff --git a/lib/pages/video/introduction/ugc/controller.dart b/lib/pages/video/introduction/ugc/controller.dart
-index b4bc61f..ff4d8ef 100644
+index b4bc61f..9ef6782 100644
 --- a/lib/pages/video/introduction/ugc/controller.dart
 +++ b/lib/pages/video/introduction/ugc/controller.dart
 @@ -674,7 +674,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
@@ -72,9 +72,9 @@ index b4bc61f..ff4d8ef 100644
        final PlayRepeat playRepeat =
            videoDetailCtr.plPlayerController.playRepeat;
  
-+      // 自动连播且开启反向开关时，合集视频播完跳到当前列表中的上一个
++      // 自动切换且开启反向开关时，合集视频播完跳到当前列表中的上一个
++      // 顺序播放、列表循环、自动连播三种模式均生效
 +      final bool reverseAuto = auto &&
-+          playRepeat == PlayRepeat.autoPlayRelated &&
 +          Pref.seasonAutoplayReverse &&
 +          videoDetail.ugcSeason != null &&
 +          !videoDetailCtr.isPlayAll;
