@@ -1,0 +1,90 @@
+name: 同步上游并编译安卓64位
+
+on:
+    # 点击 GitHub 页面上的 Sync fork 合并上游后会自动触发
+    push:
+        branches:
+            - main
+    workflow_dispatch:
+    schedule:
+        # 每周一 00:00（北京时间）= 周日 16:00 UTC
+        - cron: "0 16 * * 0"
+
+permissions:
+    contents: write
+    actions: write
+
+jobs:
+    sync-and-build:
+        # 忽略本工作流自己推送 main 造成的循环，保留手动与定时触发
+        if: github.event_name != 'push' || github.actor != 'github-actions[bot]'
+        runs-on: ubuntu-latest
+        steps:
+            - name: 迁出 main
+              uses: actions/checkout@v7
+              with:
+                  ref: main
+                  fetch-depth: 0
+
+            - name: 拉取上游代码用于检查
+              run: |
+                  git remote add upstream https://github.com/bggRGjQaUbCoE/PiliPlus.git || \
+                    git remote set-url upstream https://github.com/bggRGjQaUbCoE/PiliPlus.git
+                  git fetch upstream main --no-tags
+
+            - name: 检查上游是否有新提交
+              id: check
+              run: |
+                  COUNT=$(git rev-list --count HEAD..upstream/main)
+                  echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+                  echo "上游未合并提交数: $COUNT"
+
+            - name: 应用自定义补丁生成 dist
+              run: |
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git checkout -B dist main
+                  for PATCH_FILE in patches/sponsorblock-autoserver.patch patches/collection-autoplay-reverse.patch; do
+                    if git apply --check "$PATCH_FILE" 2>/dev/null; then
+                      echo "应用补丁: $PATCH_FILE"
+                      git apply --3way "$PATCH_FILE"
+                    elif git apply --reverse --check "$PATCH_FILE" 2>/dev/null; then
+                      echo "补丁已存在，跳过: $PATCH_FILE"
+                    else
+                      echo "补丁无法应用: $PATCH_FILE" >&2
+                      git apply --3way "$PATCH_FILE"
+                    fi
+                  done
+                  git add -A
+                  if ! git diff --cached --quiet; then
+                    git commit -m "应用空降选服与合集连播方向补丁"
+                  fi
+                  git push --force origin dist
+
+            - name: 触发安卓64位编译
+              id: build
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  SHORT=$(git rev-parse --short dist)
+                  TAG="auto-server-$(date +%Y%m%d)-$SHORT"
+                  gh workflow run build.yml --repo "$GITHUB_REPOSITORY" --ref dist \
+                    -f build_android=true \
+                    -f build_ios=false \
+                    -f build_mac=false \
+                    -f build_win_x64=false \
+                    -f build_linux_x64=false \
+                    -f tag="$TAG"
+                  echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+                  echo "已触发编译，tag: $TAG"
+
+            - name: 写入运行摘要
+              if: always()
+              run: |
+                  {
+                    echo "### 同步编译结果"
+                    echo ""
+                    echo "- 上游未合并提交数: ${{ steps.check.outputs.count }}"
+                    echo "- 本次 Release tag: ${{ steps.build.outputs.tag }}"
+                    echo "- 说明: 上游同步请在 GitHub 页面点击 Sync fork；本工作流只负责基于当前 main 生成 dist 并编译"
+                  } >> "$GITHUB_STEP_SUMMARY"
