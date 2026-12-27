@@ -152,7 +152,7 @@ jobs:
                         CONCL=${STATE#completed:}
                         echo "Build $RUN_ID 结束: $CONCL"
                         if [ "$CONCL" = "success" ]; then
-                          gh release edit "$TAG" --notes-file release-notes.md
+                          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
                           echo "已将更新日志写入 Release: $TAG"
                         else
                           echo "编译未成功，跳过更新日志写入" >&2
