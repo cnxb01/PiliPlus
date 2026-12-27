@@ -162,7 +162,7 @@ jobs:
                           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
                           echo "已将更新日志写入 Release: $TAG"
                           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-                            --jq '.[] | select(.tag_name | startswith("auto-server-")) | .tag_name' |
+                            --jq '.[] | select(.tag_name | startswith("auto-")) | .tag_name' |
                           while read -r OLD_TAG; do
                             [ -z "$OLD_TAG" ] && continue
                             gh release delete "$OLD_TAG" --repo "$GITHUB_REPOSITORY" --yes || true
