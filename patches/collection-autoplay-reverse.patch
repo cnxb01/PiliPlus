@@ -30,7 +30,7 @@ index 7ea9a79..529466e 100644
      NormalModel(
        title: '播放器音量',
 diff --git a/lib/pages/video/introduction/local/controller.dart b/lib/pages/video/introduction/local/controller.dart
-index 0d02de7..ee96f20 100644
+index 6cebd02..bdb98ee 100644
 --- a/lib/pages/video/introduction/local/controller.dart
 +++ b/lib/pages/video/introduction/local/controller.dart
 @@ -67,7 +67,7 @@ class LocalIntroController extends CommonIntroController {
@@ -43,10 +43,10 @@ index 0d02de7..ee96f20 100644
      if (next < list.length) {
        playIndex(next);
 diff --git a/lib/pages/video/introduction/pgc/controller.dart b/lib/pages/video/introduction/pgc/controller.dart
-index 78947d0..698abfd 100644
+index 414ba9a..d8d3b04 100644
 --- a/lib/pages/video/introduction/pgc/controller.dart
 +++ b/lib/pages/video/introduction/pgc/controller.dart
-@@ -389,7 +389,7 @@ class PgcIntroController extends CommonIntroController {
+@@ -390,7 +390,7 @@ class PgcIntroController extends CommonIntroController {
  
    /// 列表循环或者顺序播放时，自动播放下一个；自动连播时，播放相关视频
    @override
@@ -130,10 +130,10 @@ index b4bc61f..9ef6782 100644
          }
          cid = episodes[nextIndex].cid;
 diff --git a/lib/pages/video/view.dart b/lib/pages/video/view.dart
-index 0a093a8..c558f76 100644
+index 7cd47ed..a592896 100644
 --- a/lib/pages/video/view.dart
 +++ b/lib/pages/video/view.dart
-@@ -271,7 +271,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
+@@ -274,7 +274,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
            case PlayRepeat.listOrder:
            case PlayRepeat.listCycle:
            case PlayRepeat.autoPlayRelated:
@@ -143,7 +143,7 @@ index 0a093a8..c558f76 100644
          }
        }
 diff --git a/lib/utils/storage_key.dart b/lib/utils/storage_key.dart
-index d9493bf..8cbec5c 100644
+index 6849a03..85f6d4f 100644
 --- a/lib/utils/storage_key.dart
 +++ b/lib/utils/storage_key.dart
 @@ -87,6 +87,7 @@ abstract final class SettingBoxKey {
@@ -155,7 +155,7 @@ index d9493bf..8cbec5c 100644
        continuePlayingPart = 'continuePlayingPart',
        cdnSpeedTest = 'cdnSpeedTest',
 diff --git a/lib/utils/storage_pref.dart b/lib/utils/storage_pref.dart
-index 54a85f4..33db9cf 100644
+index 8b0d2e3..ffdd94d 100644
 --- a/lib/utils/storage_pref.dart
 +++ b/lib/utils/storage_pref.dart
 @@ -430,6 +430,9 @@ abstract final class Pref {

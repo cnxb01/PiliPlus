@@ -81,6 +81,7 @@ jobs:
                     echo "### 本 fork 自带功能"
                     echo "- 空降助手：启动及每 6 小时拉取服务器列表并优选最低延迟节点，支持手动刷新与手动地址兜底"
                     echo "- 合集自动连播反向：播放设置新增开关，开启后合集播完跳上一个（顺序播放、列表循环、自动连播均生效）"
+                    echo "- 充电内容过滤：设置中可分别开启隐藏充电专属视频（推荐/热门/相关/搜索/UP主投稿）与隐藏充电专属动态（仅充电可见、充电专属视频、UPower 专属动态）"
                     echo ""
                     echo "### 构建说明"
                     echo "- 仅编译 Android arm64-v8a，使用固定签名；其余平台已跳过"
@@ -93,7 +94,7 @@ jobs:
                   git config user.name "github-actions[bot]"
                   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
                   git checkout -B dist main
-                  for PATCH_FILE in patches/sponsorblock-autoserver.patch patches/collection-autoplay-reverse.patch; do
+                  for PATCH_FILE in patches/sponsorblock-autoserver.patch patches/collection-autoplay-reverse.patch patches/charge-filter.patch; do
                     if git apply --check "$PATCH_FILE" 2>/dev/null; then
                       echo "应用补丁: $PATCH_FILE"
                       git apply --3way "$PATCH_FILE"
@@ -106,7 +107,7 @@ jobs:
                   done
                   git add -A
                   if ! git diff --cached --quiet; then
-                    git commit -m "应用空降选服与合集连播方向补丁"
+                    git commit -m "应用空降选服、合集连播方向与充电内容过滤补丁"
                   fi
                   git push --force origin dist
                   echo "sha=$(git rev-parse dist)" >> "$GITHUB_OUTPUT"

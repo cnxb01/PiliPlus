@@ -1,0 +1,274 @@
+diff --git a/lib/http/video.dart b/lib/http/video.dart
+index 0d498ab..20737c9 100644
+--- a/lib/http/video.dart
++++ b/lib/http/video.dart
+@@ -29,6 +29,7 @@ import 'package:PiliPlus/models_new/video/video_relation/data.dart';
+ import 'package:PiliPlus/models_new/video/video_shot/data.dart';
+ import 'package:PiliPlus/utils/accounts.dart';
+ import 'package:PiliPlus/utils/app_sign.dart';
++import 'package:PiliPlus/utils/charge_filter.dart';
+ import 'package:PiliPlus/utils/extension/string_ext.dart';
+ import 'package:PiliPlus/utils/global_data.dart';
+ import 'package:PiliPlus/utils/id_utils.dart';
+@@ -106,6 +107,7 @@ abstract final class VideoHttp {
+   }
+ 
+   static bool _filterWebRcmd(dynamic i) {
++    if (ChargeFilter.filterVideoJson(i)) return true;
+     if (i['goto'] != 'av') return true;
+     if (i['owner'] != null &&
+         GlobalData().blackMids.contains(i['owner']['mid'])) {
+@@ -115,6 +117,7 @@ abstract final class VideoHttp {
+   }
+ 
+   static bool _filterAppRcmd(dynamic i) {
++    if (ChargeFilter.filterVideoJson(i)) return true;
+     if (i['card_goto'] == 'ad_av' ||
+         i['card_goto'] == 'ad_web_s' ||
+         i['ad_info'] != null ||
+@@ -202,6 +205,7 @@ abstract final class VideoHttp {
+   }
+ 
+   static bool _filterHotAndRank(dynamic i) {
++    if (ChargeFilter.filterVideoJson(i)) return false;
+     if (GlobalData().blackMids.contains(i['owner']['mid'])) return false;
+     if (RecommendFilter.filterTitle(i['title'])) return false;
+     if (RecommendFilter.filterLikeRatio(i['stat']['like'], i['stat']['view'])) {
+@@ -411,6 +415,7 @@ abstract final class VideoHttp {
+     if (res.data['code'] == 0) {
+       final items = (res.data['data'] as List?)
+           ?.whereNotBlocked((e) => e['owner']?['mid'])
++          .where((i) => !ChargeFilter.filterVideoJson(i))
+           .map((i) => HotVideoItemModel.fromJson(i));
+       final list = RecommendFilter.applyFilterToRelatedVideos
+           ? items?.where((i) => !RecommendFilter.filterAll(i)).toList()
+diff --git a/lib/models/dynamics/result.dart b/lib/models/dynamics/result.dart
+index c4b0e39..af704fc 100644
+--- a/lib/models/dynamics/result.dart
++++ b/lib/models/dynamics/result.dart
+@@ -10,6 +10,7 @@ import 'package:PiliPlus/utils/extension/iterable_ext.dart';
+ import 'package:PiliPlus/utils/parse_bool.dart';
+ import 'package:PiliPlus/utils/parse_int.dart';
+ import 'package:PiliPlus/utils/parse_string.dart';
++import 'package:PiliPlus/utils/charge_filter.dart';
+ import 'package:PiliPlus/utils/storage_pref.dart';
+ 
+ class DynamicsDataModel {
+@@ -68,6 +69,9 @@ class DynamicsDataModel {
+                     'ADDITIONAL_TYPE_GOODS')) {
+           continue;
+         }
++        if (ChargeFilter.filterDynamic(item)) {
++          continue;
++        }
+         if (enableFilter) {
+           if (item.orig case final orig?) {
+             if (banWordForDyn.hasMatch(_getMatchText(orig))) {
+diff --git a/lib/models/search/result.dart b/lib/models/search/result.dart
+index 874e083..36a2d25 100644
+--- a/lib/models/search/result.dart
++++ b/lib/models/search/result.dart
+@@ -7,6 +7,7 @@ import 'package:PiliPlus/models/search/search_esports.dart';
+ import 'package:PiliPlus/utils/duration_utils.dart';
+ import 'package:PiliPlus/utils/em.dart';
+ import 'package:PiliPlus/utils/extension/iterable_ext.dart';
++import 'package:PiliPlus/utils/charge_filter.dart';
+ import 'package:PiliPlus/utils/global_data.dart';
+ import 'package:PiliPlus/utils/parse_int.dart';
+ import 'package:flutter/foundation.dart' show kDebugMode;
+@@ -31,6 +32,7 @@ class SearchVideoData extends SearchNumData<SearchVideoItemModel> {
+     numResults = (json['numResults'] as num?)?.toInt();
+     list = (json['result'] as List?)
+         ?.whereNotBlocked((e) => e['mid'])
++        .where((e) => !ChargeFilter.filterVideoJson(e))
+         .map((e) => SearchVideoItemModel.fromJson(e))
+         .toList();
+   }
+@@ -48,6 +50,7 @@ class SearchVideoData extends SearchNumData<SearchVideoItemModel> {
+           case 'video':
+             list = (item['data'] as List?)
+                 ?.whereNotBlocked((e) => e['mid'])
++                .where((e) => !ChargeFilter.filterVideoJson(e))
+                 .map((e) => SearchVideoItemModel.fromJson(e))
+                 .toList();
+           case 'bili_user':
+diff --git a/lib/models_new/member/search_archive/list.dart b/lib/models_new/member/search_archive/list.dart
+index 60eace9..368f25b 100644
+--- a/lib/models_new/member/search_archive/list.dart
++++ b/lib/models_new/member/search_archive/list.dart
+@@ -1,5 +1,6 @@
+ import 'package:PiliPlus/models_new/member/search_archive/slist.dart';
+ import 'package:PiliPlus/models_new/member/search_archive/vlist.dart';
++import 'package:PiliPlus/utils/charge_filter.dart';
+ 
+ class SearchArchiveList {
+   List<ListTag>? tags;
+@@ -7,7 +8,8 @@ class SearchArchiveList {
+ 
+   SearchArchiveList.fromJson(Map<String, dynamic> json) {
+     vlist = (json['vlist'] as List<dynamic>?)
+-        ?.map((e) => VListItemModel.fromJson(e as Map<String, dynamic>))
++        ?.where((e) => !ChargeFilter.filterVideoJson(e))
++        .map((e) => VListItemModel.fromJson(e as Map<String, dynamic>))
+         .toList();
+     tags = (json['slist'] as List<dynamic>?)
+         ?.map((e) => ListTag.fromJson(e as Map<String, dynamic>))
+diff --git a/lib/pages/setting/models/dyn_settings.dart b/lib/pages/setting/models/dyn_settings.dart
+index f554f07..84e2b04 100644
+--- a/lib/pages/setting/models/dyn_settings.dart
++++ b/lib/pages/setting/models/dyn_settings.dart
+@@ -4,6 +4,7 @@ import 'package:PiliPlus/models/dynamics/result.dart'
+     show DynamicsDataModel, ItemModulesModel;
+ import 'package:PiliPlus/pages/main/controller.dart';
+ import 'package:PiliPlus/pages/setting/models/model.dart';
++import 'package:PiliPlus/utils/charge_filter.dart';
+ import 'package:PiliPlus/utils/storage.dart';
+ import 'package:PiliPlus/utils/storage_key.dart';
+ import 'package:PiliPlus/utils/storage_pref.dart';
+@@ -55,6 +56,14 @@ List<SettingsModel> get dynSettings => [
+     defaultVal: false,
+     onChanged: (value) => DynamicsDataModel.antiGoodsDyn = value,
+   ),
++  SwitchModel(
++    title: '隐藏充电专属动态',
++    subtitle: '过滤仅充电用户可见、充电专属视频及充电 UP 主专属动态',
++    leading: const Icon(Icons.lock_outline),
++    setKey: SettingBoxKey.hideChargeDynamic,
++    defaultVal: false,
++    onChanged: (value) => ChargeFilter.hideChargeDynamic = value,
++  ),
+   const SwitchModel(
+     title: '动态/专栏详情页展示底部操作栏',
+     leading: Icon(Icons.more_horiz),
+diff --git a/lib/pages/setting/models/recommend_settings.dart b/lib/pages/setting/models/recommend_settings.dart
+index 9e32821..c81fa2e 100644
+--- a/lib/pages/setting/models/recommend_settings.dart
++++ b/lib/pages/setting/models/recommend_settings.dart
+@@ -3,6 +3,7 @@ import 'package:PiliPlus/models/common/rcmd_source.dart';
+ import 'package:PiliPlus/pages/rcmd/controller.dart';
+ import 'package:PiliPlus/pages/setting/models/model.dart';
+ import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
++import 'package:PiliPlus/utils/charge_filter.dart';
+ import 'package:PiliPlus/utils/recommend_filter.dart';
+ import 'package:PiliPlus/utils/storage.dart';
+ import 'package:PiliPlus/utils/storage_key.dart';
+@@ -51,6 +52,14 @@ List<SettingsModel> get recommendSettings => [
+       }
+     },
+   ),
++  SwitchModel(
++    title: '隐藏充电专属视频',
++    subtitle: '在推荐、热门、相关视频、搜索、UP主投稿列表中过滤充电专属视频',
++    leading: const Icon(Icons.lock_outline),
++    setKey: SettingBoxKey.hideChargeVideo,
++    defaultVal: false,
++    onChanged: (value) => ChargeFilter.hideChargeVideo = value,
++  ),
+   getVideoFilterSelectModel(
+     title: '点赞率',
+     suffix: '%',
+diff --git a/lib/utils/charge_filter.dart b/lib/utils/charge_filter.dart
+new file mode 100644
+index 0000000..8c8a8cb
+--- /dev/null
++++ b/lib/utils/charge_filter.dart
+@@ -0,0 +1,69 @@
++import 'package:PiliPlus/models/dynamics/result.dart';
++import 'package:PiliPlus/utils/storage_pref.dart';
++
++/// 充电专属内容过滤
++///
++/// 依据 B 站接口自身返回的结构化字段与角标判定，不按标题猜测：
++/// - 视频详情/UP 主投稿: is_upower_exclusive、is_charging_arc、charging_pay
++/// - 推荐/搜索/热门卡片: is_charge_video、badgepay、badge.text、badges
++/// - 动态卡片: major.blocked.blocked_type == 3、
++///   major.type == MAJOR_TYPE_UPOWER_COMMON、major.archive.badge.text == '充电专属'
++abstract final class ChargeFilter {
++  static bool hideChargeVideo = Pref.hideChargeVideo;
++  static bool hideChargeDynamic = Pref.hideChargeDynamic;
++
++  static const String chargeBadge = '充电专属';
++
++  static bool _isTrue(Object? value) =>
++      value == true || value == 1 || value == '1';
++
++  static bool isChargeBadge(Object? text) => text == chargeBadge;
++
++  static bool isChargeVideoJson(Map<String, dynamic> json) {
++    if (_isTrue(json['is_upower_exclusive']) ||
++        _isTrue(json['is_charging_arc']) ||
++        _isTrue(json['is_charge_video']) ||
++        _isTrue(json['badgepay']) ||
++        json['pay_type'] == 'upower_exclusive') {
++      return true;
++    }
++    final chargingPay = json['charging_pay'];
++    if (chargingPay is Map && chargingPay['level'] != null) return true;
++    final badge = json['badge'];
++    if (badge is Map && isChargeBadge(badge['text'])) return true;
++    final iconBadge = json['icon_badge'];
++    if (iconBadge is Map && isChargeBadge(iconBadge['text'])) return true;
++    final badges = json['badges'];
++    if (badges is List) {
++      for (final e in badges) {
++        if (e is Map && isChargeBadge(e['text'])) return true;
++      }
++    }
++    return false;
++  }
++
++  /// 返回 true 表示应过滤掉该视频
++  static bool filterVideoJson(Object? json) =>
++      hideChargeVideo &&
++      json is Map &&
++      isChargeVideoJson(json.cast<String, dynamic>());
++
++  static bool isChargeDynamic(DynamicItemModel item) {
++    final major = item.modules.moduleDynamic?.major;
++    if (major == null) return false;
++    if (major.blocked?.blockedType == 3) return true;
++    if (major.type == 'MAJOR_TYPE_UPOWER_COMMON' ||
++        major.upowerCommon != null) {
++      return true;
++    }
++    return isChargeBadge(major.archive?.badge?.text) ||
++        isChargeBadge(major.ugcSeason?.badge?.text) ||
++        isChargeBadge(major.pgc?.badge?.text);
++  }
++
++  /// 返回 true 表示应过滤掉该动态（含转发原动态为充电专属的情况）
++  static bool filterDynamic(DynamicItemModel item) =>
++      hideChargeDynamic &&
++      (isChargeDynamic(item) ||
++          (item.orig != null && isChargeDynamic(item.orig!)));
++}
+diff --git a/lib/utils/storage_key.dart b/lib/utils/storage_key.dart
+index 6849a03..5e02d3e 100644
+--- a/lib/utils/storage_key.dart
++++ b/lib/utils/storage_key.dart
+@@ -259,7 +259,9 @@ abstract final class SettingBoxKey {
+       liveCdnUrl = 'liveCdnUrl',
+       saveReply = 'saveReply',
+       appFont = 'appFont',
+-      foldDepth = 'foldDepth';
++      foldDepth = 'foldDepth',
++      hideChargeVideo = 'hideChargeVideo',
++      hideChargeDynamic = 'hideChargeDynamic';
+ }
+ 
+ abstract final class LocalCacheKey {
+diff --git a/lib/utils/storage_pref.dart b/lib/utils/storage_pref.dart
+index 8b0d2e3..b4a92f8 100644
+--- a/lib/utils/storage_pref.dart
++++ b/lib/utils/storage_pref.dart
+@@ -1127,4 +1127,10 @@ abstract final class Pref {
+ 
+   static bool get autoWearMedal =>
+       _setting.get(SettingBoxKey.autoWearMedal, defaultValue: false);
++
++  static bool get hideChargeVideo =>
++      _setting.get(SettingBoxKey.hideChargeVideo, defaultValue: false);
++
++  static bool get hideChargeDynamic =>
++      _setting.get(SettingBoxKey.hideChargeDynamic, defaultValue: false);
+ }
