@@ -51,7 +51,7 @@ jobs:
                   {
                     echo "## 本次更新日志"
                     echo ""
-                    echo "- 构建时间：$(date -u +'%Y-%m-%d %H:%M UTC')"
+                    echo "- 构建时间：$(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M:%S') 北京时间"
                     echo "- 上游基线：$UP_SHORT"
                     echo ""
                     echo "### 上游更新"
@@ -117,8 +117,11 @@ jobs:
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  SHORT=$(git rev-parse --short dist)
-                  TAG="auto-server-$(date +%Y%m%d)-$SHORT"
+                  TAG="auto-$(TZ=Asia/Shanghai date +%Y%m%d-%H%M%S)"
+                  if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+                    sleep 1
+                    TAG="auto-$(TZ=Asia/Shanghai date +%Y%m%d-%H%M%S)"
+                  fi
                   gh workflow run build.yml --repo "$GITHUB_REPOSITORY" --ref dist \
                     -f build_android=true \
                     -f build_ios=false \
@@ -158,6 +161,14 @@ jobs:
                         if [ "$CONCL" = "success" ]; then
                           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
                           echo "已将更新日志写入 Release: $TAG"
+                          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                            --jq '.[] | select(.tag_name | startswith("auto-server-")) | .tag_name' |
+                          while read -r OLD_TAG; do
+                            [ -z "$OLD_TAG" ] && continue
+                            gh release delete "$OLD_TAG" --repo "$GITHUB_REPOSITORY" --yes || true
+                            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$OLD_TAG" >/dev/null 2>&1 || true
+                            echo "已清理旧版本: $OLD_TAG"
+                          done
                         else
                           echo "编译未成功，跳过更新日志写入" >&2
                         fi
