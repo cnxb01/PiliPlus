@@ -41,6 +41,9 @@ jobs:
                   echo "上游未合并提交数: $COUNT"
 
             - name: 生成更新日志
+              env:
+                  LANG: C.UTF-8
+                  LC_ALL: C.UTF-8
               run: |
                   PREV=$(git rev-parse origin/dist 2>/dev/null || true)
                   UP_SHA=$(git rev-parse upstream/main)
