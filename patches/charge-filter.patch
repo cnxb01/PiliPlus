@@ -272,3 +272,24 @@ index 8b0d2e3..b4a92f8 100644
 +  static bool get hideChargeDynamic =>
 +      _setting.get(SettingBoxKey.hideChargeDynamic, defaultValue: false);
  }
+diff --git a/lib/models_new/space/space_archive/data.dart b/lib/models_new/space/space_archive/data.dart
+index 2310d71..f191ebe 100644
+--- a/lib/models_new/space/space_archive/data.dart
++++ b/lib/models_new/space/space_archive/data.dart
+@@ -1,5 +1,6 @@
+ import 'package:PiliPlus/models_new/space/space_archive/episodic_button.dart';
+ import 'package:PiliPlus/models_new/space/space_archive/item.dart';
++import 'package:PiliPlus/utils/charge_filter.dart';
+ 
+ class SpaceArchiveData {
+   EpisodicButton? episodicButton;
+@@ -27,7 +28,8 @@ class SpaceArchiveData {
+               ),
+         count: json['count'] as int?,
+         item: (json['item'] as List<dynamic>?)
+-            ?.map((e) => SpaceArchiveItem.fromJson(e as Map<String, dynamic>))
++            ?.where((e) => !ChargeFilter.filterVideoJson(e))
++            .map((e) => SpaceArchiveItem.fromJson(e as Map<String, dynamic>))
+             .toList(),
+         hasNext: json['has_next'] as bool?,
+         hasPrev: json['has_prev'] as bool?,
