@@ -165,6 +165,7 @@ jobs:
                             --jq '.[] | select(.tag_name | startswith("auto-")) | .tag_name' |
                           while read -r OLD_TAG; do
                             [ -z "$OLD_TAG" ] && continue
+                            [ "$OLD_TAG" = "$TAG" ] && continue
                             gh release delete "$OLD_TAG" --repo "$GITHUB_REPOSITORY" --yes || true
                             gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$OLD_TAG" >/dev/null 2>&1 || true
                             echo "已清理旧版本: $OLD_TAG"
