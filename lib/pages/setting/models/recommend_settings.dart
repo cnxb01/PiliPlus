@@ -3,6 +3,7 @@ import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
+import 'package:PiliPlus/utils/charge_filter.dart';
 import 'package:PiliPlus/utils/recommend_filter.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -50,6 +51,14 @@ List<SettingsModel> get recommendSettings => [
         if (kDebugMode) debugPrint('$e');
       }
     },
+  ),
+  SwitchModel(
+    title: '隐藏充电专属视频',
+    subtitle: '在推荐、热门、相关视频、搜索、UP主投稿列表中过滤充电专属视频',
+    leading: const Icon(Icons.lock_outline),
+    setKey: SettingBoxKey.hideChargeVideo,
+    defaultVal: false,
+    onChanged: (value) => ChargeFilter.hideChargeVideo = value,
   ),
   getVideoFilterSelectModel(
     title: '点赞率',

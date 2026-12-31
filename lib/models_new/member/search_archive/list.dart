@@ -1,5 +1,6 @@
 import 'package:PiliPlus/models_new/member/search_archive/slist.dart';
 import 'package:PiliPlus/models_new/member/search_archive/vlist.dart';
+import 'package:PiliPlus/utils/charge_filter.dart';
 
 class SearchArchiveList {
   List<ListTag>? tags;
@@ -7,7 +8,8 @@ class SearchArchiveList {
 
   SearchArchiveList.fromJson(Map<String, dynamic> json) {
     vlist = (json['vlist'] as List<dynamic>?)
-        ?.map((e) => VListItemModel.fromJson(e as Map<String, dynamic>))
+        ?.where((e) => !ChargeFilter.filterVideoJson(e))
+        .map((e) => VListItemModel.fromJson(e as Map<String, dynamic>))
         .toList();
     tags = (json['slist'] as List<dynamic>?)
         ?.map((e) => ListTag.fromJson(e as Map<String, dynamic>))

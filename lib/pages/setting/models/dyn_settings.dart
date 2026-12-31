@@ -4,6 +4,7 @@ import 'package:PiliPlus/models/dynamics/result.dart'
     show DynamicsDataModel, ItemModulesModel;
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/utils/charge_filter.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -54,6 +55,14 @@ List<SettingsModel> get dynSettings => [
     setKey: SettingBoxKey.antiGoodsDyn,
     defaultVal: false,
     onChanged: (value) => DynamicsDataModel.antiGoodsDyn = value,
+  ),
+  SwitchModel(
+    title: '隐藏充电专属动态',
+    subtitle: '过滤仅充电用户可见、充电专属视频及充电 UP 主专属动态',
+    leading: const Icon(Icons.lock_outline),
+    setKey: SettingBoxKey.hideChargeDynamic,
+    defaultVal: false,
+    onChanged: (value) => ChargeFilter.hideChargeDynamic = value,
   ),
   const SwitchModel(
     title: '动态/专栏详情页展示底部操作栏',

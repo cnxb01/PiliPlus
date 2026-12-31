@@ -10,6 +10,7 @@ import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/parse_bool.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:PiliPlus/utils/parse_string.dart';
+import 'package:PiliPlus/utils/charge_filter.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 
 class DynamicsDataModel {
@@ -66,6 +67,9 @@ class DynamicsDataModel {
                     'ADDITIONAL_TYPE_GOODS' ||
                 item.modules.moduleDynamic?.additional?.type ==
                     'ADDITIONAL_TYPE_GOODS')) {
+          continue;
+        }
+        if (ChargeFilter.filterDynamic(item)) {
           continue;
         }
         if (enableFilter) {

@@ -87,6 +87,7 @@ abstract final class SettingBoxKey {
       replyLengthLimit = 'replyLengthLimit',
       showArgueMsg = 'showArgueMsg',
       reverseFromFirst = 'reverseFromFirst',
+      seasonAutoplayReverse = 'seasonAutoplayReverse',
       badCertificateCallback = 'badCertificateCallback',
       continuePlayingPart = 'continuePlayingPart',
       cdnSpeedTest = 'cdnSpeedTest',
@@ -259,7 +260,9 @@ abstract final class SettingBoxKey {
       liveCdnUrl = 'liveCdnUrl',
       saveReply = 'saveReply',
       appFont = 'appFont',
-      foldDepth = 'foldDepth';
+      foldDepth = 'foldDepth',
+      hideChargeVideo = 'hideChargeVideo',
+      hideChargeDynamic = 'hideChargeDynamic';
 }
 
 abstract final class LocalCacheKey {

@@ -64,7 +64,7 @@ abstract class CommonIntroController extends GetxController
   bool get hasEpisodes;
 
   bool prevPlay();
-  bool nextPlay();
+  bool nextPlay({bool auto = false});
 
   void actionShareVideo(BuildContext context);
 

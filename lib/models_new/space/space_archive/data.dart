@@ -1,5 +1,6 @@
 import 'package:PiliPlus/models_new/space/space_archive/episodic_button.dart';
 import 'package:PiliPlus/models_new/space/space_archive/item.dart';
+import 'package:PiliPlus/utils/charge_filter.dart';
 
 class SpaceArchiveData {
   EpisodicButton? episodicButton;
@@ -27,7 +28,8 @@ class SpaceArchiveData {
               ),
         count: json['count'] as int?,
         item: (json['item'] as List<dynamic>?)
-            ?.map((e) => SpaceArchiveItem.fromJson(e as Map<String, dynamic>))
+            ?.where((e) => !ChargeFilter.filterVideoJson(e))
+            .map((e) => SpaceArchiveItem.fromJson(e as Map<String, dynamic>))
             .toList(),
         hasNext: json['has_next'] as bool?,
         hasPrev: json['has_prev'] as bool?,

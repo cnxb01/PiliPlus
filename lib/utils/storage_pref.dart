@@ -430,6 +430,9 @@ abstract final class Pref {
   static bool get reverseFromFirst =>
       _setting.get(SettingBoxKey.reverseFromFirst, defaultValue: true);
 
+  static bool get seasonAutoplayReverse =>
+      _setting.get(SettingBoxKey.seasonAutoplayReverse, defaultValue: false);
+
   static int get subtitlePaddingH =>
       _setting.get(SettingBoxKey.subtitlePaddingH, defaultValue: 24);
 
@@ -1127,4 +1130,10 @@ abstract final class Pref {
 
   static bool get autoWearMedal =>
       _setting.get(SettingBoxKey.autoWearMedal, defaultValue: false);
+
+  static bool get hideChargeVideo =>
+      _setting.get(SettingBoxKey.hideChargeVideo, defaultValue: false);
+
+  static bool get hideChargeDynamic =>
+      _setting.get(SettingBoxKey.hideChargeDynamic, defaultValue: false);
 }

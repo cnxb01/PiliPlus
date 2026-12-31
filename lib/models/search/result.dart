@@ -7,6 +7,7 @@ import 'package:PiliPlus/models/search/search_esports.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/em.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
+import 'package:PiliPlus/utils/charge_filter.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -31,6 +32,7 @@ class SearchVideoData extends SearchNumData<SearchVideoItemModel> {
     numResults = (json['numResults'] as num?)?.toInt();
     list = (json['result'] as List?)
         ?.whereNotBlocked((e) => e['mid'])
+        .where((e) => !ChargeFilter.filterVideoJson(e))
         .map((e) => SearchVideoItemModel.fromJson(e))
         .toList();
   }
@@ -48,6 +50,7 @@ class SearchVideoData extends SearchNumData<SearchVideoItemModel> {
           case 'video':
             list = (item['data'] as List?)
                 ?.whereNotBlocked((e) => e['mid'])
+                .where((e) => !ChargeFilter.filterVideoJson(e))
                 .map((e) => SearchVideoItemModel.fromJson(e))
                 .toList();
           case 'bili_user':

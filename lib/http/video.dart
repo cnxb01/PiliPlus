@@ -29,6 +29,7 @@ import 'package:PiliPlus/models_new/video/video_relation/data.dart';
 import 'package:PiliPlus/models_new/video/video_shot/data.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_sign.dart';
+import 'package:PiliPlus/utils/charge_filter.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
@@ -106,6 +107,7 @@ abstract final class VideoHttp {
   }
 
   static bool _filterWebRcmd(dynamic i) {
+    if (ChargeFilter.filterVideoJson(i)) return true;
     if (i['goto'] != 'av') return true;
     if (i['owner'] != null &&
         GlobalData().blackMids.contains(i['owner']['mid'])) {
@@ -115,6 +117,7 @@ abstract final class VideoHttp {
   }
 
   static bool _filterAppRcmd(dynamic i) {
+    if (ChargeFilter.filterVideoJson(i)) return true;
     if (i['card_goto'] == 'ad_av' ||
         i['card_goto'] == 'ad_web_s' ||
         i['ad_info'] != null ||
@@ -202,6 +205,7 @@ abstract final class VideoHttp {
   }
 
   static bool _filterHotAndRank(dynamic i) {
+    if (ChargeFilter.filterVideoJson(i)) return false;
     if (GlobalData().blackMids.contains(i['owner']['mid'])) return false;
     if (RecommendFilter.filterTitle(i['title'])) return false;
     if (RecommendFilter.filterLikeRatio(i['stat']['like'], i['stat']['view'])) {
@@ -411,6 +415,7 @@ abstract final class VideoHttp {
     if (res.data['code'] == 0) {
       final items = (res.data['data'] as List?)
           ?.whereNotBlocked((e) => e['owner']?['mid'])
+          .where((i) => !ChargeFilter.filterVideoJson(i))
           .map((i) => HotVideoItemModel.fromJson(i));
       final list = RecommendFilter.applyFilterToRelatedVideos
           ? items?.where((i) => !RecommendFilter.filterAll(i)).toList()
