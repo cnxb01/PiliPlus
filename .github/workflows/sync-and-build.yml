@@ -161,16 +161,7 @@ jobs:
                         echo "Build $RUN_ID 结束: $CONCL"
                         if [ "$CONCL" = "success" ]; then
                           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
-                          echo "已将更新日志写入 Release: $TAG"
-                          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-                            --jq '.[] | select(.tag_name | startswith("auto-")) | .tag_name' |
-                          while read -r OLD_TAG; do
-                            [ -z "$OLD_TAG" ] && continue
-                            [ "$OLD_TAG" = "$TAG" ] && continue
-                            gh release delete "$OLD_TAG" --repo "$GITHUB_REPOSITORY" --yes || true
-                            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$OLD_TAG" >/dev/null 2>&1 || true
-                            echo "已清理旧版本: $OLD_TAG"
-                          done
+                          echo "已将更新日志写入 Release: $TAG（保留所有旧 Release 与 tag）"
                         else
                           echo "编译未成功，跳过更新日志写入" >&2
                         fi
@@ -189,5 +180,5 @@ jobs:
                     echo ""
                     echo "- 上游未合并提交数: ${{ steps.check.outputs.count }}"
                     echo "- 本次 Release tag: ${{ steps.build.outputs.tag }}"
-                    echo "- 说明: 上游同步请在 GitHub 页面点击 Sync fork；本工作流基于当前 main 生成 dist、编译安卓64位，并在成功后写入更新日志"
+                    echo "- 说明: 上游同步请在 GitHub 页面点击 Sync fork；本工作流基于当前 main 生成 dist、编译安卓64位，并在成功后写入更新日志（保留全部旧 Release 与 tag）"
                   } >> "$GITHUB_STEP_SUMMARY"
