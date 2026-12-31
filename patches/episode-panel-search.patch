@@ -1,0 +1,396 @@
+diff --git a/lib/pages/episode_panel/view.dart b/lib/pages/episode_panel/view.dart
+index 65f44c9..d68871c 100644
+--- a/lib/pages/episode_panel/view.dart
++++ b/lib/pages/episode_panel/view.dart
+@@ -112,6 +112,7 @@ class _EpisodePanelState extends State<EpisodePanel>
+ 
+   void _tabListener() {
+     _rxTabIndex.value = _tabController!.index;
++    if (_isSearching) _clearSearch();
+   }
+ 
+   late int _lastTabIndex;
+@@ -121,6 +122,10 @@ class _EpisodePanelState extends State<EpisodePanel>
+   late List<ugc.BaseEpisodeItem> _episodes;
+ 
+   final _scrollController = ScrollController();
++  final _searchController = TextEditingController();
++  final _hasSearchText = ValueNotifier<bool>(false);
++  List<int>? _searchIndices;
++  bool get _isSearching => _searchIndices != null;
+   late final List<int?> _posList;
+ 
+   int _posIndex(int tabIndex) {
+@@ -151,6 +156,12 @@ class _EpisodePanelState extends State<EpisodePanel>
+     _lastItemIndex = itemIndex;
+ 
+     _syncEpisodes(tabIndex);
++    if (_isSearching) {
++      _searchController.clear();
++      _hasSearchText.value = false;
++      _searchIndices = null;
++      _jumpSearchPositionToTop();
++    }
+ 
+     setState(() {});
+ 
+@@ -200,6 +211,12 @@ class _EpisodePanelState extends State<EpisodePanel>
+   @override
+   void initState() {
+     super.initState();
++    _searchController.addListener(() {
++      final hasText = _searchController.text.isNotEmpty;
++      if (_hasSearchText.value != hasText) {
++        _hasSearchText.value = hasText;
++      }
++    });
+     switch (_type) {
+       case .part:
+         _isUgc = true;
+@@ -333,6 +350,54 @@ class _EpisodePanelState extends State<EpisodePanel>
+     position.jumpTo(adjustOffset);
+   }
+ 
++  /// 提取用于搜索匹配的集数标题，与列表展示的标题来源保持一致。
++  String _episodeTitle(ugc.BaseEpisodeItem episode) => switch (episode) {
++        Part() => episode.part!,
++        ugc.EpisodeItem() => episode.title!,
++        pgc.EpisodeItem() => episode.showTitle ?? episode.title!,
++        _ => '',
++      };
++
++  /// 切换搜索态前把当前分栏的滚动位置归零，避免列表变短后越界。
++  void _jumpSearchPositionToTop() {
++    if (!_scrollController.hasClients) return;
++    final int posIndex = _hasSections ? _posIndex(_tabIndex()) : -1;
++    if (posIndex >= _scrollController.positions.length) return;
++    final position = posIndex >= 0
++        ? _scrollController.positions.elementAt(posIndex)
++        : _scrollController.position;
++    if (position.hasContentDimensions) position.jumpTo(0);
++  }
++
++  /// 在当前分栏的标题中做精确子串匹配，命中结果只替换列表数据源，不弹窗。
++  void _applySearch([String? raw]) {
++    final keyword = (raw ?? _searchController.text).trim().toLowerCase();
++    if (keyword.isEmpty) {
++      _clearSearch();
++      return;
++    }
++    final indices = <int>[];
++    for (var i = 0; i < _episodes.length; i++) {
++      if (_episodeTitle(_episodes[i]).toLowerCase().contains(keyword)) {
++        indices.add(i);
++      }
++    }
++    _jumpSearchPositionToTop();
++    setState(() => _searchIndices = indices);
++  }
++
++  /// 释放搜索结果、恢复原合集列表，并回到当前集数位置。
++  void _clearSearch() {
++    if (_searchController.text.isNotEmpty) _searchController.clear();
++    if (_isSearching) {
++      _jumpSearchPositionToTop();
++      setState(() => _searchIndices = null);
++      WidgetsBinding.instance.addPostFrameCallback((_) {
++        if (mounted && !_isSearching) _jumpToCurrent();
++      });
++    }
++  }
++
+   @override
+   void dispose() {
+     _tabController
+@@ -341,6 +406,8 @@ class _EpisodePanelState extends State<EpisodePanel>
+     _tabController = null;
+     _removeListener();
+     _scrollController.dispose();
++    _searchController.dispose();
++    _hasSearchText.dispose();
+     super.dispose();
+   }
+ 
+@@ -403,17 +470,23 @@ class _EpisodePanelState extends State<EpisodePanel>
+ 
+   Widget _buildBody(List<ugc.BaseEpisodeItem> episodes, {int tabIndex = 0}) {
+     final isCurrTab = tabIndex == _tabIndex();
++    final bool searching = isCurrTab && _isSearching;
++    final List<int>? matchIndices = searching ? _searchIndices : null;
++    final displayEpisodes = matchIndices == null
++        ? episodes
++        : matchIndices.map((i) => episodes[i]).toList(growable: false);
+ 
+     Widget child;
+     child = SliverVariedExtentList.builder(
+-      itemCount: episodes.length,
++      itemCount: displayEpisodes.length,
+       itemBuilder: (context, index) {
+-        final episode = episodes[index];
+-        final isCurrItem = isCurrTab && index == _itemIndex();
++        final realIndex = matchIndices == null ? index : matchIndices[index];
++        final episode = displayEpisodes[index];
++        final isCurrItem = isCurrTab && realIndex == _itemIndex();
+         Widget episodeItem = _buildEpisodeItem(
+           episode: episode,
+           tabIndex: tabIndex,
+-          index: index,
++          index: realIndex,
+           length: episodes.length,
+           isCurrItem: isCurrItem,
+         );
+@@ -439,7 +512,7 @@ class _EpisodePanelState extends State<EpisodePanel>
+         }
+         return episodeItem;
+       },
+-      itemExtentBuilder: (index, _) => calcItemHeight(episodes[index]),
++      itemExtentBuilder: (index, _) => calcItemHeight(displayEpisodes[index]),
+     );
+ 
+     child = CustomScrollView(
+@@ -447,6 +520,16 @@ class _EpisodePanelState extends State<EpisodePanel>
+       reverse: _isReversed(tabIndex),
+       physics: const AlwaysScrollableScrollPhysics(),
+       slivers: [
++        if (searching)
++          SliverToBoxAdapter(
++            child: Padding(
++              padding: const .symmetric(horizontal: Style.safeSpace, vertical: 4),
++              child: Text(
++                '找到 ${displayEpisodes.length} 集',
++                style: TextStyle(fontSize: 12, color: colorScheme.outline),
++              ),
++            ),
++          ),
+         SliverPadding(
+           padding: EdgeInsets.only(
+             top: 7,
+@@ -454,6 +537,16 @@ class _EpisodePanelState extends State<EpisodePanel>
+           ),
+           sliver: child,
+         ),
++        if (searching && displayEpisodes.isEmpty)
++          SliverFillRemaining(
++            hasScrollBody: false,
++            child: Center(
++              child: Text(
++                '未找到匹配集数',
++                style: TextStyle(color: colorScheme.outline),
++              ),
++            ),
++          ),
+       ],
+     );
+ 
+@@ -501,7 +594,7 @@ class _EpisodePanelState extends State<EpisodePanel>
+     required int length,
+     required bool isCurrItem,
+   }) {
+-    late String title;
++    final String title = _episodeTitle(episode);
+     String? cover;
+     String? bvid;
+     num? duration;
+@@ -514,13 +607,11 @@ class _EpisodePanelState extends State<EpisodePanel>
+     switch (episode) {
+       case Part part:
+         cover = part.firstFrame ?? _videoDetail.pic;
+-        title = part.part!;
+         duration = part.duration;
+         pubdate = part.ctime;
+         isCacheWidth = part.dimension?.isCacheWidth;
+         break;
+       case ugc.EpisodeItem item:
+-        title = item.title!;
+         bvid = item.bvid;
+         if (item.arc case final arc?) {
+           cover = arc.pic;
+@@ -538,7 +629,6 @@ class _EpisodePanelState extends State<EpisodePanel>
+         break;
+       case pgc.EpisodeItem item:
+         bvid = item.bvid;
+-        title = item.showTitle ?? item.title!;
+         cover = item.cover;
+         if (item.from == 'pugv') {
+           duration = item.duration;
+@@ -567,6 +657,7 @@ class _EpisodePanelState extends State<EpisodePanel>
+           child: InkWell(
+             onTap: () {
+               if (isCurrItem) return;
++              if (_isSearching) _clearSearch();
+               EasyDebounce.debounce(
+                 'onChangeEpisode',
+                 const Duration(milliseconds: 200),
+@@ -744,7 +835,9 @@ class _EpisodePanelState extends State<EpisodePanel>
+       icon: isReversed
+           ? const Icon(MdiIcons.sortDescending)
+           : const Icon(MdiIcons.sortAscending),
+-      onPressed: () => {_popIfNeeded(), widget.onReverse!()},
++      onPressed: _isSearching
++          ? null
++          : () => {_popIfNeeded(), widget.onReverse!()},
+     );
+   });
+ 
+@@ -758,56 +851,117 @@ class _EpisodePanelState extends State<EpisodePanel>
+         icon: reversed
+             ? const Icon(MdiIcons.sortNumericDescending)
+             : const Icon(MdiIcons.sortNumericAscending),
+-        onPressed: () => setState(() => _setReverse(tabIndex, !reversed)),
++        onPressed: () {
++        if (_isSearching) _jumpSearchPositionToTop();
++        setState(() => _setReverse(tabIndex, !reversed));
++      },
+       );
+     },
+   );
+ 
+-  Widget _buildToolbar() => Container(
+-    height: 45,
+-    padding: .symmetric(horizontal: !_isSidePanel ? 14 : 6),
+-    decoration: BoxDecoration(
+-      border: Border(
+-        bottom: BorderSide(color: colorScheme.outline.withValues(alpha: 0.1)),
+-      ),
+-    ),
+-    child: Row(
+-      children: [
+-        if (!_isSidePanel)
+-          Text(
+-            _type.title,
+-            style: const TextStyle(fontSize: 16),
++  Widget _buildSearchField(bool compact) => ValueListenableBuilder<bool>(
++        valueListenable: _hasSearchText,
++        builder: (context, hasText, _) => TextField(
++          controller: _searchController,
++          textInputAction: TextInputAction.search,
++          textAlignVertical: .center,
++          style: const TextStyle(fontSize: 13),
++          onSubmitted: (_) => _applySearch(),
++          decoration: InputDecoration(
++            isDense: true,
++            hintText: compact ? '搜索' : '搜索集数标题',
++            hintStyle: TextStyle(fontSize: 12, color: colorScheme.outline),
++            contentPadding: const .only(left: 8, right: 2),
++            border: OutlineInputBorder(
++              borderRadius: const .all(.circular(6)),
++              borderSide: BorderSide(
++                color: colorScheme.outline.withValues(alpha: 0.3),
++              ),
++            ),
++            suffixIcon: Row(
++              mainAxisSize: .min,
++              children: [
++                iconButton(
++                  size: 28,
++                  iconSize: 16,
++                  tooltip: '搜索',
++                  icon: const Icon(Icons.search),
++                  onPressed: () => _applySearch(),
++                ),
++                if (hasText)
++                  iconButton(
++                    size: 28,
++                    iconSize: 16,
++                    tooltip: '清空',
++                    icon: const Icon(Icons.clear),
++                    onPressed: _clearSearch,
++                  ),
++              ],
++            ),
+           ),
+-        if (_favState != null) Obx(() => _buildFavBtn(_favState!.value)),
+-        iconButton(
+-          iconSize: 22,
+-          tooltip: '跳至顶部',
+-          icon: const Icon(Icons.vertical_align_top),
+-          onPressed: _jumpToTop,
+         ),
+-        iconButton(
+-          iconSize: 22,
+-          tooltip: '跳至底部',
+-          icon: const Icon(Icons.vertical_align_bottom),
+-          onPressed: _jumpToBottom,
++      );
++
++  Widget _buildToolbar() => Container(
++        height: 45,
++        padding: .symmetric(horizontal: !_isSidePanel ? 10 : 6),
++        decoration: BoxDecoration(
++          border: Border(
++            bottom: BorderSide(color: colorScheme.outline.withValues(alpha: 0.1)),
++          ),
+         ),
+-        iconButton(
+-          iconSize: 22,
+-          tooltip: '跳至当前',
+-          icon: const Icon(Icons.my_location),
+-          onPressed: _jumpToCurrent,
++        child: LayoutBuilder(
++          builder: (context, constraints) {
++            final compact = constraints.maxWidth < 430;
++            return Row(
++              children: [
++                if (!_isSidePanel && !compact)
++                  Flexible(
++                    child: Text(
++                      _type.title,
++                      style: const TextStyle(fontSize: 16),
++                      overflow: .ellipsis,
++                    ),
++                  ),
++                if (_favState != null) Obx(() => _buildFavBtn(_favState!.value)),
++                iconButton(
++                  iconSize: 22,
++                  tooltip: '跳至顶部',
++                  icon: const Icon(Icons.vertical_align_top),
++                  onPressed: _isSearching ? null : _jumpToTop,
++                ),
++                iconButton(
++                  iconSize: 22,
++                  tooltip: '跳至底部',
++                  icon: const Icon(Icons.vertical_align_bottom),
++                  onPressed: _isSearching ? null : _jumpToBottom,
++                ),
++                iconButton(
++                  iconSize: 22,
++                  tooltip: '跳至当前',
++                  icon: const Icon(Icons.my_location),
++                  onPressed: _isSearching ? null : _jumpToCurrent,
++                ),
++                const SizedBox(width: 6),
++                Expanded(
++                  child: SizedBox(
++                    height: 34,
++                    child: _buildSearchField(compact),
++                  ),
++                ),
++                const SizedBox(width: 4),
++                if (_isUgc) _buildDataReverseBtn,
++                _buildUiReverseBtn,
++                if (!_isSidePanel)
++                  iconButton(
++                    iconSize: 22,
++                    tooltip: '关闭',
++                    icon: const Icon(Icons.close),
++                    onPressed: Get.back,
++                  ),
++              ],
++            );
++          },
+         ),
+-        if (_isUgc) _buildDataReverseBtn,
+-        const Spacer(),
+-        _buildUiReverseBtn,
+-        if (!_isSidePanel)
+-          iconButton(
+-            iconSize: 22,
+-            tooltip: '关闭',
+-            icon: const Icon(Icons.close),
+-            onPressed: Get.back,
+-          ),
+-      ],
+-    ),
+-  );
++      );
+ }
